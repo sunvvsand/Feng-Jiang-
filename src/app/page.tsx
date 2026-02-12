@@ -22,8 +22,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import AuthProtected from '@/components/auth-protected';
+import AppHeader from '@/components/app-header';
 import { Invoice, InvoiceStatus } from '@/lib/types';
-import { getInvoices, deleteInvoice, initializeStorage } from '@/lib/storage';
+import { getInvoices, deleteInvoice, initializeStorage, getCurrentUser, isAdmin } from '@/lib/storage';
 
 export default function InvoiceList() {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
@@ -58,7 +60,14 @@ export default function InvoiceList() {
 
   const loadInvoices = () => {
     const data = getInvoices();
-    setInvoices(data);
+    const currentUser = getCurrentUser();
+
+    // 管理员可以看到所有发票，普通用户只能看到自己的发票
+    if (isAdmin()) {
+      setInvoices(data);
+    } else if (currentUser) {
+      setInvoices(data.filter((inv) => inv.userId === currentUser.id));
+    }
   };
 
   const handleDelete = (id: string) => {
@@ -99,27 +108,28 @@ export default function InvoiceList() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* 顶部导航 */}
-      <header className="border-b">
-        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <FileText className="h-6 w-6 text-primary" />
-            <h1 className="text-2xl font-bold">发票管理系统</h1>
-          </div>
-          <Link href="/invoices/new">
-            <Button>
-              <Plus className="mr-2 h-4 w-4" />
-              新建发票
-            </Button>
-          </Link>
-        </div>
-      </header>
+    <AuthProtected>
+      <div className="min-h-screen bg-background">
+        <AppHeader />
 
-      {/* 主内容区域 */}
-      <main className="container mx-auto px-4 py-8">
-        {/* 统计卡片 */}
-        <div className="grid gap-4 md:grid-cols-4 mb-8">
+        {/* 主内容区域 */}
+        <main className="container mx-auto px-4 py-8">
+          {/* 顶部操作栏 */}
+          <div className="flex items-center justify-between mb-8">
+            <div>
+              <h2 className="text-2xl font-bold">发票列表</h2>
+              <p className="text-muted-foreground">管理您的发票</p>
+            </div>
+            <Link href="/invoices/new">
+              <Button>
+                <Plus className="mr-2 h-4 w-4" />
+                新建发票
+              </Button>
+            </Link>
+          </div>
+
+          {/* 统计卡片 */}
+          <div className="grid gap-4 md:grid-cols-4 mb-8">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">总发票数</CardTitle>
@@ -174,39 +184,31 @@ export default function InvoiceList() {
 
         {/* 发票列表 */}
         <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <div>
-                <CardTitle>发票列表</CardTitle>
-                <CardDescription>管理您的所有发票</CardDescription>
+          <CardContent className="pt-6">
+            <div className="flex items-center gap-2 mb-6">
+              <div className="relative flex-1 max-w-md">
+                <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="搜索发票号或客户..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-9"
+                />
               </div>
-              <div className="flex items-center gap-2">
-                <div className="relative">
-                  <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    placeholder="搜索发票号或客户..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="pl-8 w-64"
-                  />
-                </div>
-                <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as InvoiceStatus | 'all')}>
-                  <SelectTrigger className="w-32">
-                    <Filter className="mr-2 h-4 w-4" />
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">全部</SelectItem>
-                    <SelectItem value="draft">草稿</SelectItem>
-                    <SelectItem value="sent">已发送</SelectItem>
-                    <SelectItem value="paid">已付款</SelectItem>
-                    <SelectItem value="overdue">已逾期</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+              <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as InvoiceStatus | 'all')}>
+                <SelectTrigger className="w-32">
+                  <Filter className="mr-2 h-4 w-4" />
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">全部</SelectItem>
+                  <SelectItem value="draft">草稿</SelectItem>
+                  <SelectItem value="sent">已发送</SelectItem>
+                  <SelectItem value="paid">已付款</SelectItem>
+                  <SelectItem value="overdue">已逾期</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
-          </CardHeader>
-          <CardContent>
             {filteredInvoices.length === 0 ? (
               <div className="text-center py-12 text-muted-foreground">
                 <FileText className="mx-auto h-12 w-12 mb-4 opacity-50" />
@@ -270,5 +272,6 @@ export default function InvoiceList() {
         </Card>
       </main>
     </div>
+    </AuthProtected>
   );
 }

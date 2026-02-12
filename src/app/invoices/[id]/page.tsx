@@ -18,17 +18,31 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
+import AuthProtected from '@/components/auth-protected';
+import AppHeader from '@/components/app-header';
 import { Invoice, InvoiceStatus } from '@/lib/types';
-import { getInvoiceById, deleteInvoice } from '@/lib/storage';
+import { getInvoiceById, deleteInvoice, getCurrentUser, isAdmin } from '@/lib/storage';
 
 export default function InvoiceDetailPage({ params }: { params: { id: string } }) {
   const router = useRouter();
   const [invoice, setInvoice] = useState<Invoice | null>(null);
   const [loading, setLoading] = useState(true);
+  const [canAccess, setCanAccess] = useState(false);
 
   useEffect(() => {
     const loadedInvoice = getInvoiceById(params.id);
     setInvoice(loadedInvoice || null);
+
+    const currentUser = getCurrentUser();
+    // 管理员可以访问所有发票，普通用户只能访问自己的发票
+    if (isAdmin()) {
+      setCanAccess(true);
+    } else if (currentUser && loadedInvoice && loadedInvoice.userId === currentUser.id) {
+      setCanAccess(true);
+    } else {
+      setCanAccess(false);
+    }
+
     setLoading(false);
   }, [params.id]);
 
@@ -81,34 +95,60 @@ export default function InvoiceDetailPage({ params }: { params: { id: string } }
 
   if (!invoice) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <FileText className="mx-auto h-12 w-12 mb-4 text-muted-foreground" />
-          <h2 className="text-xl font-semibold mb-2">发票未找到</h2>
-          <Link href="/">
-            <Button>返回列表</Button>
-          </Link>
+      <AuthProtected>
+        <div className="min-h-screen bg-background">
+          <AppHeader />
+          <div className="container mx-auto px-4 py-8 flex items-center justify-center">
+            <div className="text-center">
+              <FileText className="mx-auto h-12 w-12 mb-4 text-muted-foreground" />
+              <h2 className="text-xl font-semibold mb-2">发票未找到</h2>
+              <Link href="/">
+                <Button>返回列表</Button>
+              </Link>
+            </div>
+          </div>
         </div>
-      </div>
+      </AuthProtected>
+    );
+  }
+
+  if (!canAccess) {
+    return (
+      <AuthProtected>
+        <div className="min-h-screen bg-background">
+          <AppHeader />
+          <div className="container mx-auto px-4 py-8 flex items-center justify-center">
+            <div className="text-center">
+              <FileText className="mx-auto h-12 w-12 mb-4 text-muted-foreground" />
+              <h2 className="text-xl font-semibold mb-2">无权访问</h2>
+              <p className="text-muted-foreground mb-4">您没有权限查看此发票</p>
+              <Link href="/">
+                <Button>返回列表</Button>
+              </Link>
+            </div>
+          </div>
+        </div>
+      </AuthProtected>
     );
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* 顶部导航 - 打印时不显示 */}
-      <div className="no-print border-b print:hidden">
-        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <Link href="/">
-              <Button variant="ghost" size="sm">
-                <ArrowLeft className="h-4 w-4 mr-2" />
-                返回
-              </Button>
-            </Link>
-            <h1 className="text-2xl font-bold">发票详情</h1>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button variant="outline" onClick={handlePrint}>
+    <AuthProtected>
+      <div className="min-h-screen bg-background">
+        {/* 顶部导航 - 打印时不显示 */}
+        <div className="no-print border-b print:hidden">
+          <div className="container mx-auto px-4 py-4 flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <Link href="/">
+                <Button variant="ghost" size="sm">
+                  <ArrowLeft className="h-4 w-4 mr-2" />
+                  返回
+                </Button>
+              </Link>
+              <h1 className="text-2xl font-bold">发票详情</h1>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button variant="outline" onClick={handlePrint}>
               <Printer className="mr-2 h-4 w-4" />
               打印
             </Button>
@@ -283,6 +323,7 @@ export default function InvoiceDetailPage({ params }: { params: { id: string } }
           }
         }
       `}</style>
-    </div>
+      </div>
+    </AuthProtected>
   );
 }

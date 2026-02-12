@@ -1,3 +1,17 @@
+// 用户角色
+export type UserRole = 'admin' | 'user';
+
+// 用户
+export interface User {
+  id: string;
+  username: string;
+  email: string;
+  password: string; // 实际应用中应该加密存储
+  role: UserRole;
+  createdAt: string;
+  updatedAt: string;
+}
+
 // 发票状态
 export type InvoiceStatus = 'draft' | 'sent' | 'paid' | 'overdue';
 
@@ -30,6 +44,7 @@ export interface Invoice {
   id: string;
   invoiceNumber: string;
   customerId: string;
+  userId: string; // 关联的用户 ID
   customer?: Customer;
   invoiceDate: string;
   dueDate: string;

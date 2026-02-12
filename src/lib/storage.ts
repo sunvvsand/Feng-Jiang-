@@ -1,8 +1,10 @@
-import { Invoice, Customer } from './types';
+import { Invoice, Customer, User } from './types';
 
 const STORAGE_KEYS = {
   INVOICES: 'invoice-system-invoices',
   CUSTOMERS: 'invoice-system-customers',
+  USERS: 'invoice-system-users',
+  CURRENT_USER: 'invoice-system-current-user',
   NEXT_INVOICE_NUMBER: 'invoice-system-next-number',
 };
 
@@ -16,8 +18,26 @@ export const initializeStorage = () => {
   if (!localStorage.getItem(STORAGE_KEYS.CUSTOMERS)) {
     localStorage.setItem(STORAGE_KEYS.CUSTOMERS, JSON.stringify([]));
   }
+  if (!localStorage.getItem(STORAGE_KEYS.USERS)) {
+    localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify([]));
+  }
   if (!localStorage.getItem(STORAGE_KEYS.NEXT_INVOICE_NUMBER)) {
     localStorage.setItem(STORAGE_KEYS.NEXT_INVOICE_NUMBER, '1001');
+  }
+
+  // 如果没有用户，创建默认管理员账户
+  const users = getUsers();
+  if (users.length === 0) {
+    const defaultAdmin: User = {
+      id: 'admin-001',
+      username: 'admin',
+      email: 'admin@example.com',
+      password: 'admin123', // 默认密码，实际应用中应该加密
+      role: 'admin',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    createLocalUser(defaultAdmin);
   }
 };
 
@@ -129,3 +149,149 @@ export const deleteCustomer = (id: string): boolean => {
   saveCustomers(filtered);
   return true;
 };
+
+// ============ 用户操作 ============
+
+export const getUsers = (): User[] => {
+  if (typeof window === 'undefined') return [];
+  const data = localStorage.getItem(STORAGE_KEYS.USERS);
+  return data ? JSON.parse(data) : [];
+};
+
+const saveUsers = (users: User[]): void => {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users));
+};
+
+const createLocalUser = (user: User): User => {
+  const users = getUsers();
+  users.push(user);
+  saveUsers(users);
+  return user;
+};
+
+export const getUserByUsername = (username: string): User | undefined => {
+  const users = getUsers();
+  return users.find((u) => u.username === username);
+};
+
+export const getUserByEmail = (email: string): User | undefined => {
+  const users = getUsers();
+  return users.find((u) => u.email === email);
+};
+
+export const createUser = (userData: Omit<User, 'id' | 'createdAt' | 'updatedAt'>): User => {
+  const existingUser = getUserByUsername(userData.username);
+  if (existingUser) {
+    throw new Error('用户名已存在');
+  }
+
+  const existingEmail = getUserByEmail(userData.email);
+  if (existingEmail) {
+    throw new Error('邮箱已被使用');
+  }
+
+  const user: User = {
+    ...userData,
+    id: `user-${Date.now()}`,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+
+  return createLocalUser(user);
+};
+
+export const updateUser = (id: string, updates: Partial<Omit<User, 'id' | 'createdAt'>>): User | null => {
+  const users = getUsers();
+  const index = users.findIndex((u) => u.id === id);
+
+  if (index === -1) return null;
+
+  // 检查用户名是否重复
+  if (updates.username && updates.username !== users[index].username) {
+    const existingUser = getUserByUsername(updates.username);
+    if (existingUser) {
+      throw new Error('用户名已存在');
+    }
+  }
+
+  // 检查邮箱是否重复
+  if (updates.email && updates.email !== users[index].email) {
+    const existingEmail = getUserByEmail(updates.email);
+    if (existingEmail) {
+      throw new Error('邮箱已被使用');
+    }
+  }
+
+  const updatedUser = {
+    ...users[index],
+    ...updates,
+    updatedAt: new Date().toISOString(),
+  };
+
+  users[index] = updatedUser;
+  saveUsers(users);
+
+  return updatedUser;
+};
+
+export const deleteUser = (id: string): boolean => {
+  const users = getUsers();
+  const filtered = users.filter((u) => u.id !== id);
+
+  if (filtered.length === users.length) return false;
+
+  saveUsers(filtered);
+
+  // 如果删除的是当前登录用户，清除登录状态
+  const currentUser = getCurrentUser();
+  if (currentUser && currentUser.id === id) {
+    localStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
+  }
+
+  return true;
+};
+
+// ============ 认证操作 ============
+
+export const login = (username: string, password: string): User => {
+  const user = getUserByUsername(username);
+  if (!user) {
+    throw new Error('用户名不存在');
+  }
+
+  if (user.password !== password) {
+    throw new Error('密码错误');
+  }
+
+  // 存储当前登录用户（不含密码）
+  const safeUser = { ...user };
+  localStorage.setItem(STORAGE_KEYS.CURRENT_USER, JSON.stringify(safeUser));
+
+  return safeUser;
+};
+
+export const register = (userData: Omit<User, 'id' | 'createdAt' | 'updatedAt'>): User => {
+  return createUser(userData);
+};
+
+export const logout = (): void => {
+  if (typeof window === 'undefined') return;
+  localStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
+};
+
+export const getCurrentUser = (): User | null => {
+  if (typeof window === 'undefined') return null;
+  const data = localStorage.getItem(STORAGE_KEYS.CURRENT_USER);
+  return data ? JSON.parse(data) : null;
+};
+
+export const isAuthenticated = (): boolean => {
+  return getCurrentUser() !== null;
+};
+
+export const isAdmin = (): boolean => {
+  const user = getCurrentUser();
+  return user?.role === 'admin';
+};
+

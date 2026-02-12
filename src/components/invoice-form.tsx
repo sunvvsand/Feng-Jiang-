@@ -23,6 +23,7 @@ import {
   getNextInvoiceNumber,
   getInvoiceById,
   getCustomers,
+  getCurrentUser,
 } from '@/lib/storage';
 import CustomerFormDialog from '@/components/customer-form-dialog';
 
@@ -117,11 +118,19 @@ export default function InvoiceForm({ invoiceId }: InvoiceFormProps) {
   };
 
   const handleSubmit = async (saveAsDraft = true) => {
+    const currentUser = getCurrentUser();
+    if (!currentUser) {
+      alert('请先登录');
+      router.push('/login');
+      return;
+    }
+
     const totals = calculateTotals();
     const invoiceData: Invoice = {
       id: invoiceId || Date.now().toString(),
       invoiceNumber,
       customerId,
+      userId: currentUser.id,
       invoiceDate,
       dueDate,
       status: saveAsDraft ? 'draft' : status,
