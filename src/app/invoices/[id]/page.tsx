@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowLeft, Printer, Download, FileText, Mail, Edit, Trash2 } from 'lucide-react';
+import { ArrowLeft, Download, FileText, Mail, Edit, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import AuthProtected from '@/components/auth-protected';
 import AppHeader from '@/components/app-header';
+import InvoicePrintDialog from '@/components/invoice-print-dialog';
 import { Invoice, InvoiceStatus } from '@/lib/types';
 import { getInvoiceById, deleteInvoice, getCurrentUser, isAdmin } from '@/lib/storage';
 
@@ -45,10 +46,6 @@ export default function InvoiceDetailPage({ params }: { params: { id: string } }
 
     setLoading(false);
   }, [params.id]);
-
-  const handlePrint = () => {
-    window.print();
-  };
 
   const handleDelete = () => {
     deleteInvoice(params.id);
@@ -148,16 +145,13 @@ export default function InvoiceDetailPage({ params }: { params: { id: string } }
               <h1 className="text-2xl font-bold">发票详情</h1>
             </div>
             <div className="flex items-center gap-2">
-              <Button variant="outline" onClick={handlePrint}>
-              <Printer className="mr-2 h-4 w-4" />
-              打印
-            </Button>
-            <Link href={`/invoices/${invoice.id}/edit`}>
-              <Button variant="outline">
-                <Edit className="mr-2 h-4 w-4" />
-                编辑
-              </Button>
-            </Link>
+              <InvoicePrintDialog invoice={invoice} />
+              <Link href={`/invoices/${invoice.id}/edit`}>
+                <Button variant="outline">
+                  <Edit className="mr-2 h-4 w-4" />
+                  编辑
+                </Button>
+              </Link>
             <AlertDialog>
               <AlertDialogTrigger asChild>
                 <Button variant="outline" className="text-destructive">
