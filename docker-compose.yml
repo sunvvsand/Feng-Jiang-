@@ -1,0 +1,17 @@
+version: '3.8'
+
+services:
+  invoice-system:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: invoice-management-system
+    ports:
+      - "5000:5000"
+    environment:
+      - NODE_ENV=production
+      - PORT=5000
+    restart: unless-stopped
+    labels:
+      - "com.invoice-system.description=Web-based Invoice Management System"
+      - "com.invoice-system.version=1.0.0"
